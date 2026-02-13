@@ -1,0 +1,12 @@
+{
+  "sourceSystem": "devlime",
+  "eventId": "evt_s1_0001",
+  "eventType": "SprintCreated",
+  "occurredAt": "2025-01-02T09:00:00+09:00",
+  "payload": {
+    "teamId": "AB_DEV_001",
+    "sprintId": "SP-001",
+    "goal": "기초 엔진 안정화 및 핵심 작업 완료"
+  },
+  "metadata": { "schemaVersion": "1.0", "scenario": "two-sprints-three-members" }
+}

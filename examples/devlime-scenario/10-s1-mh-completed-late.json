@@ -1,0 +1,11 @@
+{
+  "sourceSystem": "devlime",
+  "eventId": "evt_s1_0010",
+  "eventType": "BacklogItemCompleted",
+  "occurredAt": "2025-01-08T11:00:00+09:00",
+  "payload": {
+    "assigneeId": "MH_1",
+    "backlogItemId": "BL-102"
+  },
+  "metadata": { "schemaVersion": "1.0", "note": "late completion in sprint review" }
+}

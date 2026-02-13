@@ -1,0 +1,12 @@
+{
+  "sourceSystem": "devlime",
+  "eventId": "evt_20250112_0001",
+  "eventType": "DailyScrumCompleted",
+  "occurredAt": "2025-01-12T09:15:00+09:00",
+  "payload": {
+    "teamId": "AB_DEV_001",
+    "dailyScrumId": "DS-20250112-AB_DEV_001",
+    "summary": "게임 메커니즘 점검 중 인프라 불안정 리스크가 확인되었습니다."
+  },
+  "metadata": { "schemaVersion": "1.0" }
+}

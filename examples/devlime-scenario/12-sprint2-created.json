@@ -1,0 +1,12 @@
+{
+  "sourceSystem": "devlime",
+  "eventId": "evt_s2_0001",
+  "eventType": "SprintCreated",
+  "occurredAt": "2025-01-09T09:00:00+09:00",
+  "payload": {
+    "teamId": "AB_DEV_001",
+    "sprintId": "SP-002",
+    "goal": "게임 메커니즘 구현 및 릴리즈 준비"
+  },
+  "metadata": { "schemaVersion": "1.0", "phase": "current" }
+}

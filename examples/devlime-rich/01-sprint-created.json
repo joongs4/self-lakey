@@ -1,0 +1,12 @@
+{
+  "sourceSystem": "devlime",
+  "eventId": "evt_20250106_0001",
+  "eventType": "SprintCreated",
+  "occurredAt": "2025-01-06T09:00:00+09:00",
+  "payload": {
+    "teamId": "AB_DEV_001",
+    "sprintId": "SP-002",
+    "goal": "기초 게임 메커니즘 설계 및 개발"
+  },
+  "metadata": { "schemaVersion": "1.0" }
+}

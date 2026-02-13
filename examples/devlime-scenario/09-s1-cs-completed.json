@@ -1,0 +1,11 @@
+{
+  "sourceSystem": "devlime",
+  "eventId": "evt_s1_0009",
+  "eventType": "BacklogItemCompleted",
+  "occurredAt": "2025-01-06T18:10:00+09:00",
+  "payload": {
+    "assigneeId": "CS_1",
+    "backlogItemId": "BL-101"
+  },
+  "metadata": { "schemaVersion": "1.0" }
+}

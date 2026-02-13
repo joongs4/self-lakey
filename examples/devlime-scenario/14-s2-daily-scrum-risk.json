@@ -1,0 +1,12 @@
+{
+  "sourceSystem": "devlime",
+  "eventId": "evt_s2_0003",
+  "eventType": "DailyScrumCompleted",
+  "occurredAt": "2025-01-11T09:15:00+09:00",
+  "payload": {
+    "teamId": "AB_DEV_001",
+    "dailyScrumId": "DS-20250111-AB_DEV_001",
+    "summary": "MH_1의 작업 지연과 CI 장애로 스프린트 일정 리스크가 높아졌습니다."
+  },
+  "metadata": { "schemaVersion": "1.0" }
+}

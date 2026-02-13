@@ -1,0 +1,12 @@
+{
+  "sourceSystem": "devlime",
+  "eventId": "evt_s1_0003",
+  "eventType": "BacklogItemAssigned",
+  "occurredAt": "2025-01-02T10:00:00+09:00",
+  "payload": {
+    "teamId": "AB_DEV_001",
+    "sprintId": "SP-001",
+    "backlogItemId": "BL-101"
+  },
+  "metadata": { "schemaVersion": "1.0", "assignee": "CS_1" }
+}

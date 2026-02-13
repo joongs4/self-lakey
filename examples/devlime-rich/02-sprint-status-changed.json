@@ -1,0 +1,12 @@
+{
+  "sourceSystem": "devlime",
+  "eventId": "evt_20250107_0001",
+  "eventType": "SprintStatusChanged",
+  "occurredAt": "2025-01-07T09:05:00+09:00",
+  "payload": {
+    "teamId": "AB_DEV_001",
+    "sprintId": "SP-002",
+    "toStatus": "IN_PROGRESS"
+  },
+  "metadata": { "schemaVersion": "1.0" }
+}

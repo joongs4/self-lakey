@@ -1,0 +1,16 @@
+{
+  "sourceSystem": "devlime",
+  "eventId": "evt_20250113_0001",
+  "eventType": "DailyScrumCompleted",
+  "occurredAt": "2025-01-13T09:15:00+09:00",
+  "payload": {
+    "teamId": "AB_DEV_001",
+    "hostMemberId": "YH_1",
+    "attendees": ["YH_1", "CS_1", "MH_1"],
+    "summary": "발사체 엔진 일정 지연이 보고되었고 마감 조정이 필요하다고 공유되었습니다.",
+    "dailyScrumId": "ds_20250113_AB_DEV_001"
+  },
+  "metadata": {
+    "schemaVersion": "1.0"
+  }
+}

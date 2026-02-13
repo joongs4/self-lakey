@@ -1,0 +1,12 @@
+{
+  "sourceSystem": "devlime",
+  "eventId": "evt_20250112_0001",
+  "eventType": "DailyScrumCompleted",
+  "occurredAt": "2025-01-12T09:15:00+09:00",
+  "payload": {
+    "teamId": "AB_DEV_001",
+    "dailyScrumId": "DS-20250112-AB_DEV_001",
+    "summary": "중복 이벤트 테스트 데이터입니다."
+  },
+  "metadata": { "schemaVersion": "1.0", "note": "duplicate eventId" }
+}

@@ -1,0 +1,13 @@
+{
+  "sourceSystem": "devlime",
+  "eventId": "evt_20250113_0002",
+  "eventType": "AttendanceMarked",
+  "occurredAt": "2025-01-13T09:00:00+09:00",
+  "payload": {
+    "memberId": "CS_1",
+    "attendanceStatus": "VACATION",
+    "effectiveDate": "2025-01-13",
+    "attendanceRecordId": "AT-20250113-CS_1"
+  },
+  "metadata": { "schemaVersion": "1.0" }
+}

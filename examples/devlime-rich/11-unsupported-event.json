@@ -1,0 +1,12 @@
+{
+  "sourceSystem": "devlime",
+  "eventId": "evt_20250114_0099",
+  "eventType": "StoryPointChanged",
+  "occurredAt": "2025-01-14T19:00:00+09:00",
+  "payload": {
+    "backlogItemId": "BL-004",
+    "from": 8,
+    "to": 13
+  },
+  "metadata": { "schemaVersion": "1.0" }
+}
