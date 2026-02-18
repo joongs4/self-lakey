@@ -3,6 +3,7 @@ package com.lakey.store;
 import com.lakey.model.Profile;
 import com.lakey.model.RawEvent;
 import com.lakey.model.Timeline;
+import com.lakey.model.TimelineSummary;
 import com.lakey.store.gateway.DomainEventStore;
 import java.time.OffsetDateTime;
 import java.util.List;
@@ -51,6 +52,10 @@ public class DomainEventService {
         domainEventStore.upsertProfiles(profiles);
     }
 
+    public void upsertTimelineSummaries(List<TimelineSummary> summaries) {
+        domainEventStore.upsertTimelineSummaries(summaries);
+    }
+
     public long rawEventCount() {
         return domainEventStore.rawEventCount();
     }
@@ -77,6 +82,10 @@ public class DomainEventService {
 
     public long profileCount() {
         return domainEventStore.profileCount();
+    }
+
+    public long timelineSummaryCount() {
+        return domainEventStore.timelineSummaryCount();
     }
 
     public List<RawEventView> getRawEvents(int limit, String status) {
@@ -130,6 +139,44 @@ public class DomainEventService {
                 .toList();
     }
 
+    public List<TimelineSummaryView> getTimelineSummaries(int limit) {
+        return domainEventStore.findTimelineSummaries(limit).stream()
+                .map(d -> new TimelineSummaryView(
+                        d.id(),
+                        d.summaryId(),
+                        d.subjectType(),
+                        d.subjectId(),
+                        d.category(),
+                        d.periodType(),
+                        d.summarizedFrom(),
+                        d.summarizedTo(),
+                        d.description(),
+                        d.version(),
+                        d.registeredOn(),
+                        d.modifiedOn()
+                ))
+                .toList();
+    }
+
+    public List<TimelineSummaryView> getTimelineSummariesByIds(List<Long> ids) {
+        return domainEventStore.findTimelineSummariesByIds(ids).stream()
+                .map(d -> new TimelineSummaryView(
+                        d.id(),
+                        d.summaryId(),
+                        d.subjectType(),
+                        d.subjectId(),
+                        d.category(),
+                        d.periodType(),
+                        d.summarizedFrom(),
+                        d.summarizedTo(),
+                        d.description(),
+                        d.version(),
+                        d.registeredOn(),
+                        d.modifiedOn()
+                ))
+                .toList();
+    }
+
     public record PendingRawEvent(
             Long rawEventDbId,
             RawEvent rawEvent
@@ -177,4 +224,21 @@ public class DomainEventService {
             OffsetDateTime updatedAt
     ) {
     }
+
+    public record TimelineSummaryView(
+            Long id,
+            String summaryId,
+            String subjectType,
+            String subjectId,
+            String category,
+            String periodType,
+            OffsetDateTime summarizedFrom,
+            OffsetDateTime summarizedTo,
+            String description,
+            int version,
+            OffsetDateTime registeredOn,
+            OffsetDateTime modifiedOn
+    ) {
+    }
+
 }

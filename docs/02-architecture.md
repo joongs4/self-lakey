@@ -82,6 +82,75 @@
 - AnalysisJobExecution / AnalysisHistory / AnalysisResult
   - 실행 시도, 단계별 이력, 결과 저장 모델
   - `AnalysisHistory`와 `AnalysisResult`는 1:1 페어
+- TimelineSummary
+  - Timeline 구간을 사실 기반 문장으로 요약한 레코드
+  - 주요 필드: `subjectType`, `subjectId`, `category`, `periodType`, `summarizedFrom`, `summarizedTo`, `description`, `version`
+  - 추적 필드: `registeredOn`, `modifiedOn` (전 엔티티 공통)
+  - 유니크 키: (`subjectType`, `subjectId`, `category`, `periodType`, `summarizedFrom`, `summarizedTo`)
+- TimelineSummaryJob
+  - TimelineSummary 생성 정책 단위(스케줄/윈도우)
+  - 주요 필드: `subjectType`, `subjectId`, `category`, `periodType`, `schedule`, `status`
+  - 정책 필드 수정은 지원하지 않고, 변경 시 신규 Job 생성 + 기존 Job 비활성화
+  - 유니크 제약(권장): 동일 대상의 `ACTIVE` Job 1개 (`subjectType`, `subjectId`, `category`, `periodType`, `status=ACTIVE`)
+
+## TimelineSummary 생성 모델
+- TimelineSummaryJob 등록 시 요약 Task를 생성해 큐(Kafka)로 발행
+- Worker가 Task를 소비해 구간 Timeline 조회 -> LLM 요약 -> TimelineSummary upsert
+- Task 키(권장): `subjectType + subjectId + category + periodType + summarizedFrom + summarizedTo`
+- 기간 경계는 반열림 사용: `start <= occurredAt < end`
+- 주간/월간 경계
+  - WEEKLY: 월요일 00:00 ~ 다음 월요일 00:00
+  - MONTHLY: 해당 월 1일 00:00 ~ 다음 달 1일 00:00
+
+## TimelineSummaryJob 변경 정책
+- Job 정책 변경은 in-place update 대신 교체 방식 사용
+- 신규 Job 등록 시 분기
+  - 동일 키(`subjectType`, `subjectId`, `category`, `periodType`)면 버전 업(`v2`)으로 처리
+  - 키가 다르면 별개 Job으로 독립 운영
+- 버전 업(`v2`) 처리 규칙
+  - 1. 기존 `v1` 상태를 `INACTIVE`로 전환
+  - 2. `v1` 미처리 Task는 `CANCEL` 고정
+  - 3. 기존 TimelineSummary 처리 정책 선택 (`REPLACE` 또는 `KEEP`)
+  - 4. `v2` Task 실행 시작
+- 별개 Job은 기존 Job과 상호 영향 없이 병행 가능
+- 상세 핸드오프 참고: `docs/07-timeline-summary-handoff.md`
+
+## AnalysisJob 컨텍스트 조립 (Summary + Timeline)
+- 목표: Summary 우선 활용, 미커버 구간만 raw Timeline 보강
+- 조회 절차(권장)
+  - 1. 범위 전체에 대해 TimelineSummary 메타 조회 (`id`, `periodType`, `summarizedFrom`, `summarizedTo`)
+  - 2. 애플리케이션 로직에서 `MONTHLY -> WEEKLY` 순으로 커버리지 구성
+  - 3. 선택된 Summary `id` 목록으로 본문(description) 조회
+  - 4. 남은 gap 구간만 raw Timeline 조회
+- 이 방식으로 월/주 혼재 상태에서도 중복 없이 컨텍스트 구성 가능
+
+## AnalysisJob LLM Reranker 설계
+- 목적
+  - 질의와 무관한 TimelineSummary/Timeline 노이즈를 줄이고, 관련도가 높은 컨텍스트만 선별
+- 처리 흐름
+  - 1. `subjectType/subjectId + 기간` 기준으로 후보 데이터 수집
+  - 2. 후보별 컨텍스트를 대상으로 LLM 평가 수행 (`overallScore`, `opinion`)
+  - 3. 후보별 중간 결과 저장
+  - 4. 점수 기반 Top N 집계 및 최종 의견 생성
+- rerank 적용 여부
+  - `AnalysisJob.analysisType` 정책으로 결정
+  - `requiresCandidateRanking=true`인 타입만 후보 평가/랭킹 파이프라인 실행
+- 저장 모델
+  - `AnalysisCandidateAssessment`
+  - 기본 필드: `jobId`, `candidateType`, `candidateId`, `overallScore`, `opinion`, `status`, `registeredOn`, `modifiedOn`
+- 집계 모델
+  - 후보별 `overallScore`를 기준으로 정렬해 Top N 추출
+  - Top N 결과와 최종 의견은 Job 결과 도메인(`AnalysisResult` 계열)에 저장
+- 중간 단계 도메인 확장 원칙
+  - 중간 단계 유형이 많지 않다는 가정하에, 명시적 도메인 클래스로 분리
+  - 예:
+    - `AnalysisCandidateAssessment` (후보 평가/랭킹)
+    - `AnalysisSubqueryResult` (질의 분해 후 세부 질의 결과, 필요 시)
+  - 완전 schemaless payload 단일 도메인보다 명시적 필드 중심 설계를 우선
+- 운영 규칙
+  - Reranker 입력 후보 수, 상위 K는 정책으로 제한
+  - 실패 시 최신순/기간순 fallback
+  - 중간 단계 결과와 최종 집계 결과를 분리 저장
 
 ## Converter 라우팅 원칙
 - Converter는 시스템 단위 고정 매핑이 아니라 `supports(rawEvent)`로 담당 여부를 판단

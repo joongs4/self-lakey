@@ -49,6 +49,11 @@ public class DebugDataController {
         return ResponseEntity.ok(domainEventService.getProfiles(limit));
     }
 
+    @GetMapping("/timeline-summaries")
+    public ResponseEntity<?> timelineSummaries(@RequestParam(defaultValue = "50") int limit) {
+        return ResponseEntity.ok(domainEventService.getTimelineSummaries(limit));
+    }
+
     @PostMapping("/refiner:run-once")
     public ResponseEntity<?> runRefinerOnce() {
         if (refinerWorkerService.isEmpty()) {

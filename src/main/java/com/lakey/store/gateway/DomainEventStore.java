@@ -3,18 +3,22 @@ package com.lakey.store.gateway;
 import com.lakey.model.Profile;
 import com.lakey.model.RawEvent;
 import com.lakey.model.Timeline;
+import com.lakey.model.TimelineSummary;
 import com.lakey.store.JsonCodec;
 import com.lakey.store.entity.ProfileJpo;
 import com.lakey.store.entity.RawEventJpo;
 import com.lakey.store.entity.TimelineJpo;
+import com.lakey.store.entity.TimelineSummaryJpo;
 import com.lakey.store.repository.ProfileRepository;
 import com.lakey.store.repository.RawEventRepository;
 import com.lakey.store.repository.TimelineRepository;
+import com.lakey.store.repository.TimelineSummaryRepository;
 import java.time.OffsetDateTime;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.UUID;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
@@ -24,17 +28,20 @@ public class DomainEventStore {
 
     private final RawEventRepository rawEventRepository;
     private final TimelineRepository timelineRepository;
+    private final TimelineSummaryRepository timelineSummaryRepository;
     private final ProfileRepository profileRepository;
     private final JsonCodec jsonCodec;
 
     public DomainEventStore(
             RawEventRepository rawEventRepository,
             TimelineRepository timelineRepository,
+            TimelineSummaryRepository timelineSummaryRepository,
             ProfileRepository profileRepository,
             JsonCodec jsonCodec
     ) {
         this.rawEventRepository = rawEventRepository;
         this.timelineRepository = timelineRepository;
+        this.timelineSummaryRepository = timelineSummaryRepository;
         this.profileRepository = profileRepository;
         this.jsonCodec = jsonCodec;
     }
@@ -131,6 +138,41 @@ public class DomainEventStore {
     }
 
     @Transactional
+    public void upsertTimelineSummaries(List<TimelineSummary> summaries) {
+        for (TimelineSummary summary : summaries) {
+            TimelineSummaryJpo entity = timelineSummaryRepository
+                    .findBySubjectTypeAndSubjectIdAndCategoryAndPeriodTypeAndSummarizedFromAndSummarizedTo(
+                            summary.subjectType(),
+                            summary.subjectId(),
+                            summary.category(),
+                            summary.periodType(),
+                            summary.summarizedFrom(),
+                            summary.summarizedTo()
+                    )
+                    .orElseGet(TimelineSummaryJpo::new);
+
+            OffsetDateTime now = OffsetDateTime.now();
+            if (entity.getSummaryId() == null || entity.getSummaryId().isBlank()) {
+                entity.setSummaryId(summary.summaryId() == null || summary.summaryId().isBlank()
+                        ? UUID.randomUUID().toString()
+                        : summary.summaryId());
+                entity.setRegisteredOn(summary.registeredOn() == null ? now : summary.registeredOn());
+            }
+
+            entity.setSubjectType(summary.subjectType());
+            entity.setSubjectId(summary.subjectId());
+            entity.setCategory(summary.category());
+            entity.setPeriodType(summary.periodType());
+            entity.setSummarizedFrom(summary.summarizedFrom());
+            entity.setSummarizedTo(summary.summarizedTo());
+            entity.setDescription(summary.description());
+            entity.setVersion(summary.version());
+            entity.setModifiedOn(summary.modifiedOn() == null ? now : summary.modifiedOn());
+            timelineSummaryRepository.save(entity);
+        }
+    }
+
+    @Transactional
     public void upsertProfiles(List<Profile> profiles) {
         for (Profile p : profiles) {
             ProfileJpo entity = profileRepository.findByProfileId(p.profileId()).orElseGet(ProfileJpo::new);
@@ -172,6 +214,97 @@ public class DomainEventStore {
     }
 
     @Transactional(readOnly = true)
+    public List<Timeline> findTimelinesBySubjectAndCategoryAndRangeAsc(
+            String subjectType,
+            String subjectId,
+            String category,
+            OffsetDateTime from,
+            OffsetDateTime to,
+            int limit
+    ) {
+        int safeLimit = Math.max(1, Math.min(limit, 5000));
+        List<TimelineJpo> entities =
+                timelineRepository.findBySubjectTypeAndSubjectIdAndCategoryAndOccurredAtGreaterThanEqualAndOccurredAtLessThanOrderByOccurredAtAsc(
+                        subjectType,
+                        subjectId,
+                        category,
+                        from,
+                        to,
+                        PageRequest.of(0, safeLimit)
+                );
+        List<Timeline> out = new ArrayList<>();
+        for (TimelineJpo e : entities) {
+            out.add(toDomain(e));
+        }
+        return out;
+    }
+
+    @Transactional(readOnly = true)
+    public List<Timeline> findTimelinesBySubjectAndRangeAsc(
+            String subjectType,
+            String subjectId,
+            OffsetDateTime from,
+            OffsetDateTime to,
+            int limit
+    ) {
+        int safeLimit = Math.max(1, Math.min(limit, 5000));
+        List<TimelineJpo> entities =
+                timelineRepository.findBySubjectTypeAndSubjectIdAndOccurredAtGreaterThanEqualAndOccurredAtLessThanOrderByOccurredAtAsc(
+                        subjectType,
+                        subjectId,
+                        from,
+                        to,
+                        PageRequest.of(0, safeLimit)
+                );
+        List<Timeline> out = new ArrayList<>();
+        for (TimelineJpo e : entities) {
+            out.add(toDomain(e));
+        }
+        return out;
+    }
+
+    @Transactional(readOnly = true)
+    public List<TimelineSummaryCoverageData> findTimelineSummaryCoverageBySubjectAndCategory(
+            String subjectType,
+            String subjectId,
+            String category,
+            OffsetDateTime from,
+            OffsetDateTime to
+    ) {
+        List<TimelineSummaryJpo> entities = timelineSummaryRepository.findOverlapping(subjectType, subjectId, category, from, to);
+        List<TimelineSummaryCoverageData> out = new ArrayList<>();
+        for (TimelineSummaryJpo e : entities) {
+            out.add(new TimelineSummaryCoverageData(
+                    e.getId(),
+                    e.getPeriodType(),
+                    e.getSummarizedFrom(),
+                    e.getSummarizedTo()
+            ));
+        }
+        return out;
+    }
+
+    @Transactional(readOnly = true)
+    public List<TimelineSummaryCoverageData> findTimelineSummaryCoverageBySubject(
+            String subjectType,
+            String subjectId,
+            OffsetDateTime from,
+            OffsetDateTime to
+    ) {
+        List<TimelineSummaryJpo> entities = timelineSummaryRepository.findOverlappingBySubject(subjectType, subjectId, from, to);
+        List<TimelineSummaryCoverageData> out = new ArrayList<>();
+        for (TimelineSummaryJpo e : entities) {
+            out.add(new TimelineSummaryCoverageData(
+                    e.getId(),
+                    e.getPeriodType(),
+                    e.getSummarizedFrom(),
+                    e.getSummarizedTo()
+            ));
+        }
+        return out;
+    }
+
+    @Transactional(readOnly = true)
     public Optional<Profile> findLatestProfileBySubjectAndCategory(String subjectType, String subjectId, String category) {
         return profileRepository.findFirstBySubjectTypeAndSubjectIdAndCategoryOrderByOccurredAtDesc(
                 subjectType, subjectId, category
@@ -200,6 +333,10 @@ public class DomainEventStore {
 
     public long timelineCount() {
         return timelineRepository.count();
+    }
+
+    public long timelineSummaryCount() {
+        return timelineSummaryRepository.count();
     }
 
     public long profileCount() {
@@ -252,6 +389,34 @@ public class DomainEventStore {
                     e.getSourceSystem(),
                     jsonCodec.toStringList(e.getSourceEventIdsJson())
             ));
+        }
+        return out;
+    }
+
+    @Transactional(readOnly = true)
+    public List<TimelineSummaryData> findTimelineSummaries(int limit) {
+        int safeLimit = Math.max(1, Math.min(limit, 200));
+        List<TimelineSummaryJpo> entities = timelineSummaryRepository.findAllByOrderByIdDesc(PageRequest.of(0, safeLimit));
+        List<TimelineSummaryData> out = new ArrayList<>();
+        for (TimelineSummaryJpo e : entities) {
+            out.add(toTimelineSummaryData(e));
+        }
+        return out;
+    }
+
+    @Transactional(readOnly = true)
+    public List<TimelineSummaryData> findTimelineSummariesByIds(List<Long> ids) {
+        if (ids == null || ids.isEmpty()) {
+            return List.of();
+        }
+        List<TimelineSummaryJpo> entities = timelineSummaryRepository.findByIdIn(ids);
+        entities.sort(java.util.Comparator
+                .comparing(TimelineSummaryJpo::getSummarizedFrom)
+                .thenComparing(TimelineSummaryJpo::getSummarizedTo));
+
+        List<TimelineSummaryData> out = new ArrayList<>();
+        for (TimelineSummaryJpo e : entities) {
+            out.add(toTimelineSummaryData(e));
         }
         return out;
     }
@@ -334,6 +499,23 @@ public class DomainEventStore {
         );
     }
 
+    private TimelineSummaryData toTimelineSummaryData(TimelineSummaryJpo e) {
+        return new TimelineSummaryData(
+                e.getId(),
+                e.getSummaryId(),
+                e.getSubjectType(),
+                e.getSubjectId(),
+                e.getCategory(),
+                e.getPeriodType(),
+                e.getSummarizedFrom(),
+                e.getSummarizedTo(),
+                e.getDescription(),
+                e.getVersion(),
+                e.getRegisteredOn(),
+                e.getModifiedOn()
+        );
+    }
+
     private String appendErrorMetadata(String metadataJson, String error) {
         Map<String, Object> metadata = jsonCodec.toMap(metadataJson);
         Map<String, Object> writable = new java.util.HashMap<>(metadata);
@@ -381,6 +563,30 @@ public class DomainEventStore {
             String relatedEntityId,
             String sourceSystem,
             List<String> sourceEventIds
+    ) {
+    }
+
+    public record TimelineSummaryData(
+            Long id,
+            String summaryId,
+            String subjectType,
+            String subjectId,
+            String category,
+            String periodType,
+            OffsetDateTime summarizedFrom,
+            OffsetDateTime summarizedTo,
+            String description,
+            int version,
+            OffsetDateTime registeredOn,
+            OffsetDateTime modifiedOn
+    ) {
+    }
+
+    public record TimelineSummaryCoverageData(
+            Long id,
+            String periodType,
+            OffsetDateTime summarizedFrom,
+            OffsetDateTime summarizedTo
     ) {
     }
 

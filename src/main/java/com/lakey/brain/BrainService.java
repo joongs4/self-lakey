@@ -5,7 +5,9 @@ import com.lakey.model.Timeline;
 import com.lakey.model.analysis.AnalysisJob;
 import com.lakey.store.JsonCodec;
 import com.lakey.store.gateway.DomainEventStore;
+import com.lakey.store.gateway.DomainEventStore.TimelineSummaryCoverageData;
 import com.lakey.refiner.ConversionResult;
+import java.time.OffsetDateTime;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.LinkedHashMap;
@@ -21,15 +23,20 @@ public class BrainService {
     private static final Logger log = LoggerFactory.getLogger(BrainService.class);
     public static final String TYPE_DAILY_SCRUM_TOPIC = "DAILY_SCRUM_TOPIC_PROPOSAL";
     public static final String TYPE_MEMBER_STATUS_SUMMARY = "MEMBER_STATUS_SUMMARY";
+    private static final int DEFAULT_CONTEXT_TIMELINE_LIMIT = 200;
+    private static final int DEFAULT_RAW_TIMELINE_FALLBACK_LIMIT = 2000;
 
     private final DomainEventStore domainEventStore;
+    private final TimelineSummaryCoverageSelector timelineSummaryCoverageSelector;
     private final JsonCodec jsonCodec;
 
     public BrainService(
             DomainEventStore domainEventStore,
+            TimelineSummaryCoverageSelector timelineSummaryCoverageSelector,
             JsonCodec jsonCodec
     ) {
         this.domainEventStore = domainEventStore;
+        this.timelineSummaryCoverageSelector = timelineSummaryCoverageSelector;
         this.jsonCodec = jsonCodec;
     }
 
@@ -78,10 +85,17 @@ public class BrainService {
 
     private String buildDailyScrumTopicPrompt(AnalysisJob job, Map<String, Object> scope) {
         String teamId = asString(scope.getOrDefault("teamId", "AB_DEV_001"));
-        int limit = asInt(scope.getOrDefault("timelineLimit", 20), 20);
+        OffsetDateTime analysisRangeEndAt = parseDateTime(scope.get("analysisRangeEndAt"), OffsetDateTime.now());
+        OffsetDateTime analysisRangeStartAt = parseDateTime(scope.get("analysisRangeStartAt"), analysisRangeEndAt.minusDays(90));
+        List<String> summaryPeriodTypePriority = asStringList(scope.get("summaryPeriodTypePriority"));
 
-        List<Timeline> timelines = domainEventStore.findTimelinesBySubjectAsc("ScrumTeam", teamId, limit);
-        String timelineContext = formatTimelineContextByDate(timelines);
+        String timelineContext = buildTimelineContext(
+                "ScrumTeam",
+                teamId,
+                analysisRangeStartAt,
+                analysisRangeEndAt,
+                summaryPeriodTypePriority
+        );
 
         return """
                 ### [Role] 너는 AngryBird 프로젝트의 PM이야. PM의 입장으로 질의에 대답해줘
@@ -106,10 +120,29 @@ public class BrainService {
             memberIds = List.of("CS_1", "MH_1", "JH_1");
         }
 
-        int timelineLimit = asInt(scope.getOrDefault("timelineLimit", 50), 50);
-        List<Timeline> memberTimelines = domainEventStore.findTimelinesBySubjectIdsAsc(subjectType, memberIds, timelineLimit);
+        OffsetDateTime analysisRangeEndAt = parseDateTime(scope.get("analysisRangeEndAt"), OffsetDateTime.now());
+        OffsetDateTime analysisRangeStartAt = parseDateTime(scope.get("analysisRangeStartAt"), analysisRangeEndAt.minusDays(90));
+        List<String> summaryPeriodTypePriority = asStringList(scope.get("summaryPeriodTypePriority"));
 
-        String memberTimelineContext = formatTimelineContextByDate(memberTimelines);
+        List<Timeline> memberTimelines = new ArrayList<>();
+        StringBuilder contextBuilder = new StringBuilder();
+        for (String memberId : memberIds) {
+            String oneContext = buildTimelineContext(
+                    subjectType,
+                    memberId,
+                    analysisRangeStartAt,
+                    analysisRangeEndAt,
+                    summaryPeriodTypePriority
+            );
+            if (!oneContext.isBlank()) {
+                contextBuilder.append("## memberId=").append(memberId).append("\n")
+                        .append(oneContext).append("\n\n");
+            }
+            memberTimelines.addAll(domainEventStore.findTimelinesBySubjectAsc(subjectType, memberId, DEFAULT_CONTEXT_TIMELINE_LIMIT));
+        }
+        String memberTimelineContext = contextBuilder.isEmpty()
+                ? formatTimelineContextByDate(memberTimelines)
+                : contextBuilder.toString().trim();
 
         Map<String, String> latestWork = new LinkedHashMap<>();
         for (Timeline t : memberTimelines) {
@@ -174,11 +207,13 @@ public class BrainService {
         return value == null ? "" : String.valueOf(value);
     }
 
-    private static int asInt(Object value, int defaultValue) {
+    private static OffsetDateTime parseDateTime(Object value, OffsetDateTime defaultValue) {
         if (value == null) return defaultValue;
+        String s = String.valueOf(value).trim();
+        if (s.isBlank()) return defaultValue;
         try {
-            return Integer.parseInt(String.valueOf(value));
-        } catch (NumberFormatException e) {
+            return OffsetDateTime.parse(s);
+        } catch (Exception e) {
             return defaultValue;
         }
     }
@@ -226,6 +261,88 @@ public class BrainService {
                 ? t.subjectId()
                 : t.relatedEntityId();
         return "[%s:%s]%s".formatted(type, id, t.description());
+    }
+
+    private String buildTimelineContext(
+            String subjectType,
+            String subjectId,
+            OffsetDateTime from,
+            OffsetDateTime to,
+            List<String> summaryPeriodTypePriority
+    ) {
+        if (from == null || to == null || !from.isBefore(to)) {
+            List<Timeline> timelines = domainEventStore.findTimelinesBySubjectAsc(subjectType, subjectId, DEFAULT_CONTEXT_TIMELINE_LIMIT);
+            return formatTimelineContextByDate(timelines);
+        }
+
+        List<TimelineSummaryCoverageData> coverageData =
+                domainEventStore.findTimelineSummaryCoverageBySubject(subjectType, subjectId, from, to);
+        List<TimelineSummaryCoverageSelector.TimelineSummaryCoverageEntry> entries = coverageData.stream()
+                .map(d -> new TimelineSummaryCoverageSelector.TimelineSummaryCoverageEntry(
+                        d.id(),
+                        d.periodType(),
+                        d.summarizedFrom(),
+                        d.summarizedTo()
+                ))
+                .toList();
+
+        TimelineSummaryCoverageSelector.SelectionResult selection =
+                timelineSummaryCoverageSelector.select(entries, from, to, summaryPeriodTypePriority);
+        String summaryContext = formatSummaryContext(domainEventStore.findTimelineSummariesByIds(selection.summaryIds()));
+
+        List<Timeline> rawTimelines = new ArrayList<>();
+        int remainingLimit = DEFAULT_RAW_TIMELINE_FALLBACK_LIMIT;
+        for (TimelineSummaryCoverageSelector.TimeInterval interval : selection.uncoveredIntervals()) {
+            if (remainingLimit <= 0) {
+                break;
+            }
+            List<Timeline> chunk = domainEventStore.findTimelinesBySubjectAndRangeAsc(
+                    subjectType,
+                    subjectId,
+                    interval.from(),
+                    interval.to(),
+                    remainingLimit
+            );
+            rawTimelines.addAll(chunk);
+            remainingLimit = Math.max(0, remainingLimit - chunk.size());
+        }
+        String rawContext = formatTimelineContextByDate(rawTimelines);
+
+        if (summaryContext.isBlank()) {
+            return rawContext;
+        }
+        if (rawTimelines.isEmpty()) {
+            return summaryContext;
+        }
+        return """
+                %s
+
+                # RAW_TIMELINE
+                %s
+                """.formatted(summaryContext, rawContext);
+    }
+
+    private static String formatSummaryContext(List<DomainEventStore.TimelineSummaryData> summaries) {
+        if (summaries == null || summaries.isEmpty()) {
+            return "";
+        }
+        List<DomainEventStore.TimelineSummaryData> sorted = new ArrayList<>(summaries);
+        sorted.sort(Comparator.comparing(DomainEventStore.TimelineSummaryData::summarizedFrom)
+                .thenComparing(DomainEventStore.TimelineSummaryData::summarizedTo));
+
+        StringBuilder out = new StringBuilder("# TIMELINE_SUMMARY\n");
+        for (DomainEventStore.TimelineSummaryData s : sorted) {
+            out.append("- [")
+                    .append(s.periodType())
+                    .append(" ")
+                    .append(s.summarizedFrom())
+                    .append(" ~ ")
+                    .append(s.summarizedTo())
+                    .append("] ")
+                    .append(s.description())
+                    .append("\n");
+        }
+        return out.toString().trim();
     }
 
     public record AnalysisRunOutput(

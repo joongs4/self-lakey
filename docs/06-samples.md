@@ -27,6 +27,7 @@ curl -X POST http://localhost:8080/api/v1/raw-events:ingest \
 curl -X POST http://localhost:8080/api/v1/debug/refiner:run-once
 curl "http://localhost:8080/api/v1/debug/raw-events?limit=50&status=NEW"
 curl "http://localhost:8080/api/v1/debug/timelines?limit=50"
+curl "http://localhost:8080/api/v1/debug/timeline-summaries?limit=50"
 curl "http://localhost:8080/api/v1/debug/profiles?limit=50"
 ```
 
@@ -46,7 +47,11 @@ curl -sS -X POST http://localhost:8080/api/v1/analysis-jobs \
     "analysisType": "DAILY_SCRUM_TOPIC_PROPOSAL",
     "subjectType": "ScrumTeam",
     "subjectIds": ["AB_DEV_001"],
-    "inputScope": { "timelineLimit": 20 },
+    "inputScope": {
+      "analysisRangeStartAt": "2026-01-01T00:00:00+09:00",
+      "analysisRangeEndAt": "2026-02-18T23:59:59+09:00",
+      "summaryPeriodTypePriority": ["MONTHLY", "WEEKLY"]
+    },
     "maxRetries": 1,
     "executionMode": "ONCE"
   }'
@@ -59,11 +64,22 @@ curl -sS -X POST http://localhost:8080/api/v1/analysis-jobs \
     "analysisType": "MEMBER_STATUS_SUMMARY",
     "subjectType": "Member",
     "subjectIds": ["CS_1", "MH_1", "JH_1"],
-    "inputScope": { "timelineLimit": 50 },
+    "inputScope": {
+      "analysisRangeStartAt": "2026-01-01T00:00:00+09:00",
+      "analysisRangeEndAt": "2026-02-18T23:59:59+09:00",
+      "summaryPeriodTypePriority": ["MONTHLY", "WEEKLY"]
+    },
     "maxRetries": 1,
     "executionMode": "ONCE"
   }'
 ```
+
+`inputScope` 필드 설명:
+- `analysisRangeStartAt`, `analysisRangeEndAt`
+  - AnalysisJob 컨텍스트 생성 대상 기간(ISO-8601 `OffsetDateTime`)
+- `summaryPeriodTypePriority`
+  - TimelineSummary periodType 우선순위
+  - 예: `["SPRINT", "MONTHLY", "WEEKLY"]`
 
 프롬프트 로그 확인:
 - 애플리케이션 로그에서 `FINAL_PROMPT jobId=...` 라인 확인
