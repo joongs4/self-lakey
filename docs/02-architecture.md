@@ -94,8 +94,8 @@
   - 유니크 제약(권장): 동일 대상의 `ACTIVE` Job 1개 (`subjectType`, `subjectId`, `category`, `periodType`, `status=ACTIVE`)
 
 ## TimelineSummary 생성 모델
-- TimelineSummaryJob 등록 시 요약 Task를 생성해 큐(Kafka)로 발행
-- Worker가 Task를 소비해 구간 Timeline 조회 -> LLM 요약 -> TimelineSummary upsert
+- TimelineSummaryJob 등록 후 ACTIVE 상태인 Job을 워커가 주기적으로 스캔
+- 워커가 이전 완료 구간(직전 주/직전 월)의 Timeline 조회 -> Summary 텍스트 생성 -> TimelineSummary upsert
 - Task 키(권장): `subjectType + subjectId + category + periodType + summarizedFrom + summarizedTo`
 - 기간 경계는 반열림 사용: `start <= occurredAt < end`
 - 주간/월간 경계
@@ -166,9 +166,16 @@
 - `GET /api/v1/analysis-jobs/{jobId}`
 - `POST /api/v1/analysis-jobs/{jobId}:pause`
 - `POST /api/v1/analysis-jobs/{jobId}:resume`
+- `POST /api/v1/timeline-summary-jobs`
+- `GET /api/v1/timeline-summary-jobs`
+- `GET /api/v1/timeline-summary-jobs/{jobId}`
+- `POST /api/v1/timeline-summary-jobs/{jobId}:pause`
+- `POST /api/v1/timeline-summary-jobs/{jobId}:resume`
+- `POST /api/v1/timeline-summary-jobs/{jobId}:run-once`
 - `GET /api/v1/debug/raw-events`
 - `GET /api/v1/debug/timelines`
 - `GET /api/v1/debug/profiles`
+- `GET /api/v1/debug/timeline-summaries`
 - `POST /api/v1/debug/refiner:run-once`
 
 ## 빠른 검증 시나리오

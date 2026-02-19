@@ -84,6 +84,27 @@ curl -sS -X POST http://localhost:8080/api/v1/analysis-jobs \
 프롬프트 로그 확인:
 - 애플리케이션 로그에서 `FINAL_PROMPT jobId=...` 라인 확인
 
+## TimelineSummaryJob 샘플 등록/실행
+```bash
+curl -sS -X POST http://localhost:8080/api/v1/timeline-summary-jobs \
+  -H 'Content-Type: application/json' \
+  -d '{
+    "subjectType": "ScrumTeam",
+    "subjectId": "AB_DEV_001",
+    "category": "Sprint",
+    "periodType": "WEEKLY",
+    "schedule": "DEFAULT"
+  }'
+
+curl -sS http://localhost:8080/api/v1/timeline-summary-jobs?status=ACTIVE
+
+# 즉시 1회 생성
+curl -sS -X POST http://localhost:8080/api/v1/timeline-summary-jobs/{jobId}:run-once
+
+# 생성된 요약 확인
+curl -sS "http://localhost:8080/api/v1/debug/timeline-summaries?limit=50"
+```
+
 ## 점검 포인트
 - RawEvent 상태 전이(`NEW/PROCESSED/FAILED/SKIPPED`)
 - Timeline 생성 수와 description 포맷

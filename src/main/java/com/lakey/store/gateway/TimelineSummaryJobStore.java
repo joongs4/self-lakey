@@ -3,6 +3,7 @@ package com.lakey.store.gateway;
 import com.lakey.model.analysis.TimelineSummaryJob;
 import com.lakey.store.entity.TimelineSummaryJobJpo;
 import com.lakey.store.repository.TimelineSummaryJobRepository;
+import java.util.List;
 import jakarta.persistence.EntityNotFoundException;
 import java.util.Optional;
 import org.springframework.stereotype.Component;
@@ -38,6 +39,38 @@ public class TimelineSummaryJobStore {
 
     public Optional<TimelineSummaryJob> findByJobId(String jobId) {
         return timelineSummaryJobRepository.findByJobId(jobId).map(this::toDomain);
+    }
+
+    public List<TimelineSummaryJob> findActiveJobs() {
+        return timelineSummaryJobRepository.findByStatusOrderByRegisteredOnAsc(TimelineSummaryJobJpo.Status.ACTIVE)
+                .stream()
+                .map(this::toDomain)
+                .toList();
+    }
+
+    public List<TimelineSummaryJob> findByStatus(TimelineSummaryJob.Status status) {
+        if (status == null) {
+            return timelineSummaryJobRepository.findAll().stream().map(this::toDomain).toList();
+        }
+        return timelineSummaryJobRepository.findByStatusOrderByRegisteredOnAsc(TimelineSummaryJobJpo.Status.valueOf(status.name()))
+                .stream()
+                .map(this::toDomain)
+                .toList();
+    }
+
+    public boolean existsActiveJobByScope(
+            String subjectType,
+            String subjectId,
+            String category,
+            String periodType
+    ) {
+        return timelineSummaryJobRepository.existsBySubjectTypeAndSubjectIdAndCategoryAndPeriodTypeAndStatus(
+                subjectType,
+                subjectId,
+                category,
+                periodType,
+                TimelineSummaryJobJpo.Status.ACTIVE
+        );
     }
 
     private TimelineSummaryJob toDomain(TimelineSummaryJobJpo jpo) {

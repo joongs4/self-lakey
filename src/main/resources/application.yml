@@ -29,3 +29,6 @@ lakey:
   analysis:
     worker:
       fixed-delay-ms: 1000
+  timeline-summary:
+    worker:
+      fixed-delay-ms: 60000

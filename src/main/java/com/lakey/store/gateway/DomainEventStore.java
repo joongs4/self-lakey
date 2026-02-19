@@ -422,6 +422,27 @@ public class DomainEventStore {
     }
 
     @Transactional(readOnly = true)
+    public Optional<TimelineSummaryData> findTimelineSummaryByScope(
+            String subjectType,
+            String subjectId,
+            String category,
+            String periodType,
+            OffsetDateTime summarizedFrom,
+            OffsetDateTime summarizedTo
+    ) {
+        return timelineSummaryRepository
+                .findBySubjectTypeAndSubjectIdAndCategoryAndPeriodTypeAndSummarizedFromAndSummarizedTo(
+                        subjectType,
+                        subjectId,
+                        category,
+                        periodType,
+                        summarizedFrom,
+                        summarizedTo
+                )
+                .map(this::toTimelineSummaryData);
+    }
+
+    @Transactional(readOnly = true)
     public List<ProfileData> findProfiles(int limit) {
         int safeLimit = Math.max(1, Math.min(limit, 200));
         List<ProfileJpo> entities = profileRepository.findAllByOrderByIdDesc(PageRequest.of(0, safeLimit));
